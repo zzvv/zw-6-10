@@ -5,8 +5,8 @@ from datetime import datetime, timedelta
 from typing import List
 from app.core.database import get_db
 from app.dependencies import require_role
-from app.models import User, WorkerProfile, ServiceCategory, Service, Order, WorkerSchedule
-from app.schemas import CategoryBase, CategoryOut, ServiceBase, ServiceOut, StatsOut
+from app.models import User, WorkerProfile, ServiceCategory, Service, Order, WorkerSchedule, ServicePhoto
+from app.schemas import CategoryBase, CategoryOut, ServiceBase, ServiceOut, StatsOut, ServicePhotoOut, OrderWithPhotosOut
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
 
@@ -114,3 +114,28 @@ def update_service(sid: int, data: ServiceBase, db: Session = Depends(get_db), _
     db.commit()
     db.refresh(s)
     return s
+
+@router.get("/orders/{order_id}/photos", response_model=List[ServicePhotoOut])
+def get_order_photos_admin(order_id: int, db: Session = Depends(get_db), _=Depends(require_role("admin"))):
+    order = db.query(Order).filter(Order.id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="订单不存在")
+    return db.query(ServicePhoto).filter(ServicePhoto.order_id == order_id).order_by(ServicePhoto.created_at.asc()).all()
+
+@router.get("/orders/{order_id}/detail", response_model=OrderWithPhotosOut)
+def get_order_detail_admin(order_id: int, db: Session = Depends(get_db), _=Depends(require_role("admin"))):
+    order = db.query(Order).filter(Order.id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="订单不存在")
+    photos = db.query(ServicePhoto).filter(ServicePhoto.order_id == order_id).order_by(ServicePhoto.created_at.asc()).all()
+    result = {c.name: getattr(order, c.name) for c in order.__table__.columns}
+    svc = db.query(Service).filter(Service.id == order.service_id).first()
+    if svc:
+        result["service_name"] = svc.name
+    if order.worker_id:
+        wk = db.query(User).filter(User.id == order.worker_id).first()
+        if wk:
+            result["worker_name"] = wk.real_name or wk.username
+    result["before_photos"] = [p for p in photos if p.photo_type == "before"]
+    result["after_photos"] = [p for p in photos if p.photo_type == "after"]
+    return result

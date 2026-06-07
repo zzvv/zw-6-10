@@ -83,3 +83,14 @@ class WorkerSchedule(Base):
     end_time = Column(String(10), nullable=False)
     is_available = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.now)
+
+class ServicePhoto(Base):
+    __tablename__ = "service_photos"
+    id = Column(Integer, primary_key=True, index=True)
+    order_id = Column(Integer, ForeignKey("orders.id"), nullable=False)
+    worker_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    photo_type = Column(Enum("before", "after"), nullable=False)
+    file_path = Column(String(255), nullable=False)
+    file_name = Column(String(255))
+    description = Column(String(500))
+    created_at = Column(DateTime, default=datetime.now)

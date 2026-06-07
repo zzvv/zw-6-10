@@ -40,3 +40,6 @@ INSERT INTO orders (order_no, customer_id, worker_id, service_id, address, conta
 INSERT INTO worker_schedules (worker_id, work_date, start_time, end_time, is_available, created_at) VALUES
 (2, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '08:00', '18:00', 1, NOW()),
 (3, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '09:00', '19:00', 1, NOW());
+
+-- ServicePhotos (service before/after photos table)
+-- Note: This table is auto-created by SQLAlchemy on app startup if not exists

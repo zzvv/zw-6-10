@@ -129,3 +129,24 @@ class StatsOut(BaseModel):
     today_orders: int
     pending_orders: int
     completed_orders: int
+
+class ServicePhotoOut(BaseModel):
+    id: int
+    order_id: int
+    worker_id: int
+    photo_type: str
+    file_path: str
+    file_name: Optional[str] = None
+    description: Optional[str] = None
+    created_at: datetime
+    class Config:
+        from_attributes = True
+
+class ServicePhotoUpload(BaseModel):
+    order_id: int
+    photo_type: str
+    description: Optional[str] = None
+
+class OrderWithPhotosOut(OrderOut):
+    before_photos: List[ServicePhotoOut] = []
+    after_photos: List[ServicePhotoOut] = []

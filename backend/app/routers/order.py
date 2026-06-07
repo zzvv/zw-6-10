@@ -4,8 +4,8 @@ from datetime import datetime
 from typing import List
 from app.core.database import get_db
 from app.dependencies import get_current_user, require_role
-from app.models import Order, Service, User, WorkerProfile
-from app.schemas import OrderCreate, OrderOut, ReviewInput
+from app.models import Order, Service, User, WorkerProfile, ServicePhoto
+from app.schemas import OrderCreate, OrderOut, ReviewInput, ServicePhotoOut, OrderWithPhotosOut
 import random
 
 router = APIRouter(prefix="/orders", tags=["Orders"])
@@ -69,3 +69,36 @@ def review_order(order_id: int, data: ReviewInput, db: Session = Depends(get_db)
             db.commit()
     db.refresh(order)
     return order
+
+@router.get("/{order_id}/photos", response_model=List[ServicePhotoOut])
+def get_order_photos(order_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    order = db.query(Order).filter(Order.id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="订单不存在")
+    if current_user.role == "customer" and order.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="无权查看此订单的照片")
+    if current_user.role == "worker" and order.worker_id != current_user.id:
+        raise HTTPException(status_code=403, detail="无权查看此订单的照片")
+    return db.query(ServicePhoto).filter(ServicePhoto.order_id == order_id).order_by(ServicePhoto.created_at.asc()).all()
+
+@router.get("/{order_id}/detail", response_model=OrderWithPhotosOut)
+def get_order_detail_with_photos(order_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    order = db.query(Order).filter(Order.id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="订单不存在")
+    if current_user.role == "customer" and order.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="无权查看此订单")
+    if current_user.role == "worker" and order.worker_id != current_user.id:
+        raise HTTPException(status_code=403, detail="无权查看此订单")
+    photos = db.query(ServicePhoto).filter(ServicePhoto.order_id == order_id).order_by(ServicePhoto.created_at.asc()).all()
+    result = {c.name: getattr(order, c.name) for c in order.__table__.columns}
+    svc = db.query(Service).filter(Service.id == order.service_id).first()
+    if svc:
+        result["service_name"] = svc.name
+    if order.worker_id:
+        wk = db.query(User).filter(User.id == order.worker_id).first()
+        if wk:
+            result["worker_name"] = wk.real_name or wk.username
+    result["before_photos"] = [p for p in photos if p.photo_type == "before"]
+    result["after_photos"] = [p for p in photos if p.photo_type == "after"]
+    return result
